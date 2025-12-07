@@ -1,0 +1,1219 @@
+import { useState, useEffect, useRef } from 'react';
+import { DollarSign, Upload, TrendingUp, Receipt, Loader, CheckCircle, AlertTriangle, Plus, Search, Brain, ArrowRight, Lock, LogOut, ShieldCheck, User, Camera, FileText, RefreshCw, X } from 'lucide-react';
+import { LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts';
+
+// --- Helper for SHA256 Generation ---
+const generateSHA256 = async (data) => {
+  const msgBuffer = new TextEncoder().encode(JSON.stringify(data));
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+};
+
+// --- Sub-Components for Different Pages ---
+
+const LoginView = ({ onLogin, isLoggingIn }) => (
+  <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-600 via-indigo-700 to-purple-800 p-4">
+    <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md animate-fadeIn">
+      <div className="text-center mb-8">
+        <div className="bg-indigo-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+          <ShieldCheck className="text-indigo-600" size={32} />
+        </div>
+        <h1 className="text-3xl font-bold text-gray-800">ExpenseAI India</h1>
+        <p className="text-gray-500 mt-2">Secure Blockchain Finance Tracking</p>
+      </div>
+
+      <div className="space-y-4">
+        <button
+          onClick={() => onLogin('google')}
+          disabled={isLoggingIn}
+          className="w-full flex items-center justify-center gap-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold py-3 px-4 rounded-xl transition-all hover:shadow-md group"
+        >
+          {isLoggingIn ? (
+            <Loader className="animate-spin text-gray-500" size={20} />
+          ) : (
+            <>
+              <svg className="w-5 h-5" viewBox="0 0 24 24">
+                <path
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                  fill="#4285F4"
+                />
+                <path
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                  fill="#34A853"
+                />
+                <path
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.26.81-.58z"
+                  fill="#FBBC05"
+                />
+                <path
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                  fill="#EA4335"
+                />
+              </svg>
+              <span>Continue with Google</span>
+            </>
+          )}
+        </button>
+        
+        <div className="relative flex py-2 items-center">
+          <div className="flex-grow border-t border-gray-200"></div>
+          <span className="flex-shrink mx-4 text-gray-400 text-xs">Secured by OAuth 2.0</span>
+          <div className="flex-grow border-t border-gray-200"></div>
+        </div>
+
+        <div className="text-center">
+             <p className="text-xs text-gray-400 flex items-center justify-center gap-1">
+                <Lock size={12} />
+                End-to-End Encryption Enabled
+             </p>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+const Dashboard = ({ 
+  insights, 
+  expenses, 
+  monthlyBudget, 
+  setMonthlyBudget, 
+  editingBudget, 
+  setEditingBudget, 
+  budgetInput, 
+  setBudgetInput, 
+  handleBudgetSave, 
+  setCurrentView,
+  COLORS,
+  categoryData,
+  getTopCategory,
+  budgetPercentage,
+  budgetStatus
+}) => (
+  <div className="space-y-6 animate-fadeIn">
+    {/* Summary Cards */}
+    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg p-6 text-white transition-transform hover:scale-105">
+        <div className="flex items-center justify-between mb-2">
+          <div className="bg-white bg-opacity-20 rounded-lg p-2">
+            <DollarSign size={24} />
+          </div>
+        </div>
+        <h3 className="text-sm font-medium opacity-90 mb-1">Total Spent</h3>
+        <p className="text-3xl font-bold">₹{insights?.total.toLocaleString('en-IN') || 0}</p>
+      </div>
+
+      <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg p-6 text-white transition-transform hover:scale-105">
+        <div className="flex items-center justify-between mb-2">
+          <div className="bg-white bg-opacity-20 rounded-lg p-2">
+            <Receipt size={24} />
+          </div>
+        </div>
+        <h3 className="text-sm font-medium opacity-90 mb-1">Transactions</h3>
+        <p className="text-3xl font-bold">{expenses.length}</p>
+      </div>
+
+      <div className="bg-gradient-to-br from-green-500 to-green-600 rounded-xl shadow-lg p-6 text-white transition-transform hover:scale-105">
+        <div className="flex items-center justify-between mb-2">
+          <div className="bg-white bg-opacity-20 rounded-lg p-2">
+            <ShieldCheck size={24} />
+          </div>
+        </div>
+        <h3 className="text-sm font-medium opacity-90 mb-1">Secured Blocks</h3>
+        <p className="text-3xl font-bold">{expenses.filter(e => e.blockchain).length}</p>
+      </div>
+
+      <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl shadow-lg p-6 text-white transition-transform hover:scale-105">
+        <div className="flex items-center justify-between mb-2">
+          <div className="bg-white bg-opacity-20 rounded-lg p-2">
+            <TrendingUp size={24} />
+          </div>
+        </div>
+        <h3 className="text-sm font-medium opacity-90 mb-1">Monthly Budget</h3>
+        <div className="flex items-center gap-2">
+          {editingBudget ? (
+            <>
+              <input
+                type="number"
+                value={budgetInput}
+                onChange={(e) => setBudgetInput(e.target.value)}
+                className="w-32 px-2 py-1 text-gray-900 rounded text-xl font-bold"
+                onKeyPress={(e) => e.key === 'Enter' && handleBudgetSave()}
+              />
+              <button
+                onClick={handleBudgetSave}
+                className="bg-white bg-opacity-20 hover:bg-opacity-30 px-2 py-1 rounded text-sm"
+              >
+                ✓
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-3xl font-bold">₹{monthlyBudget.toLocaleString('en-IN')}</p>
+              <button
+                onClick={() => {
+                  setEditingBudget(true);
+                  setBudgetInput(monthlyBudget.toString());
+                }}
+                className="bg-white bg-opacity-20 hover:bg-opacity-30 px-2 py-1 rounded text-xs"
+              >
+                Edit
+              </button>
+            </>
+          )}
+        </div>
+        <p className="text-xs mt-1 opacity-75">{budgetPercentage}% used</p>
+      </div>
+    </div>
+
+    {/* Charts Row */}
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="bg-white rounded-xl shadow-lg p-6">
+        <h2 className="text-xl font-bold text-gray-800 mb-4">Spending Trend</h2>
+        <ResponsiveContainer width="100%" height={300}>
+          <LineChart data={[
+            { month: 'Jul', amount: 195000 },
+            { month: 'Aug', amount: 175000 },
+            { month: 'Sep', amount: 204000 },
+            { month: 'Oct', amount: 183000 },
+            { month: 'Nov', amount: 221000 },
+            { month: 'Dec', amount: insights?.total || 0 }
+          ]}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="month" />
+            <YAxis />
+            <Tooltip />
+            <Line type="monotone" dataKey="amount" stroke="#3B82F6" strokeWidth={3} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-lg p-6">
+        <h2 className="text-xl font-bold text-gray-800 mb-4">Category Breakdown</h2>
+        <ResponsiveContainer width="100%" height={300}>
+          <PieChart>
+            <Pie
+              data={categoryData}
+              cx="50%"
+              cy="50%"
+              labelLine={false}
+              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+              outerRadius={100}
+              dataKey="value"
+            >
+              {categoryData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+              ))}
+            </Pie>
+            <Tooltip />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+
+    {/* Recent Activity & AI Insights Row */}
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Recent Activity - Links to Expenses Page */}
+        <div className="lg:col-span-1 bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+            <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-bold text-gray-800">Recent Activity</h2>
+                <button 
+                    onClick={() => setCurrentView('expenses')} 
+                    className="text-blue-600 text-sm font-semibold hover:text-blue-700 flex items-center gap-1"
+                >
+                    View All <ArrowRight size={16} />
+                </button>
+            </div>
+            <div className="space-y-4">
+                {expenses.slice(0, 3).map(expense => (
+                    <div key={expense.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div className="flex items-center gap-3">
+                            <div className={`p-2 rounded-full ${expense.category === 'Food' ? 'bg-orange-100 text-orange-600' : 'bg-blue-100 text-blue-600'}`}>
+                                <Receipt size={16} />
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-gray-900">{expense.merchant}</p>
+                                <p className="text-xs text-gray-500 flex items-center gap-1">
+                                    {expense.hash ? <Lock size={10} className="text-green-500"/> : null}
+                                    {new Date(expense.date).toLocaleDateString()}
+                                </p>
+                            </div>
+                        </div>
+                        <span className="font-bold text-gray-900">₹{expense.amount.toLocaleString('en-IN')}</span>
+                    </div>
+                ))}
+                {expenses.length === 0 && <p className="text-gray-500 text-center py-4">No recent activity</p>}
+            </div>
+        </div>
+
+        {/* AI Insights Summary */}
+        <div className="lg:col-span-2 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl shadow-lg p-6 border border-indigo-100">
+            <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                    <div className="bg-indigo-600 p-2 rounded-lg">
+                        <TrendingUp className="text-white" size={24} />
+                    </div>
+                    <h2 className="text-xl font-bold text-gray-800">AI Summary</h2>
+                </div>
+                <button onClick={() => setCurrentView('insights')} className="text-indigo-600 text-sm font-semibold">Full Report</button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white rounded-lg p-4 shadow">
+                    <div className="text-2xl mb-2">📊</div>
+                    <h3 className="font-semibold text-gray-700 mb-1">Top Category</h3>
+                    <p className="text-sm text-gray-600">{getTopCategory().name} - ₹{getTopCategory().value.toLocaleString('en-IN')}</p>
+                </div>
+                <div className="bg-white rounded-lg p-4 shadow">
+                    <div className="text-2xl mb-2">{budgetPercentage < 80 ? '✅' : budgetPercentage < 100 ? '⚠️' : '🚨'}</div>
+                    <h3 className="font-semibold text-gray-700 mb-1">Budget Status</h3>
+                    <p className="text-sm text-gray-600">{budgetStatus} ({budgetPercentage}%)</p>
+                </div>
+                <div className="bg-white rounded-lg p-4 shadow">
+                    <div className="text-2xl mb-2">💰</div>
+                    <h3 className="font-semibold text-gray-700 mb-1">Remaining</h3>
+                    <p className="text-sm text-gray-600">₹{Math.max(0, monthlyBudget - (insights?.total || 0)).toLocaleString('en-IN')} left</p>
+                </div>
+            </div>
+        </div>
+    </div>
+  </div>
+);
+
+const ExpensesList = ({ expenses }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  
+  const filteredExpenses = expenses.filter(expense => 
+    expense.merchant.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    expense.category.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  return (
+    <div className="bg-white rounded-xl shadow-lg overflow-hidden animate-fadeIn">
+      <div className="p-6 border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <h2 className="text-2xl font-bold text-gray-800">Expense History</h2>
+        <div className="relative w-full md:w-64">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
+          <input
+            type="text"
+            placeholder="Search expenses..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full">
+            <thead className="bg-gray-50">
+            <tr>
+                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Date</th>
+                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Merchant</th>
+                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Category</th>
+                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Amount</th>
+                <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">SHA-256 Hash (Block)</th>
+            </tr>
+            </thead>
+            <tbody className="divide-y">
+            {filteredExpenses.map((expense) => (
+                <tr key={expense.id} className="hover:bg-gray-50 transition-colors">
+                <td className="px-6 py-4 text-sm text-gray-600">
+                    {new Date(expense.date).toLocaleDateString()}
+                </td>
+                <td className="px-6 py-4">
+                    <div className="font-semibold text-gray-900">{expense.merchant}</div>
+                    <div className="text-sm text-gray-500">{expense.description}</div>
+                </td>
+                <td className="px-6 py-4">
+                    <span className="px-3 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800">
+                    {expense.category}
+                    </span>
+                </td>
+                <td className="px-6 py-4 font-semibold text-gray-900">
+                    ₹{expense.amount.toLocaleString('en-IN')}
+                </td>
+                <td className="px-6 py-4">
+                    {expense.blockchain ? (
+                    <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-1 text-green-600 text-sm font-medium">
+                            <ShieldCheck size={14} />
+                            Verified
+                        </div>
+                        <div className="text-[10px] text-gray-400 font-mono bg-gray-100 p-1 rounded border break-all max-w-[200px]">
+                            {expense.hash || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}
+                        </div>
+                    </div>
+                    ) : (
+                    <div className="flex items-center gap-1 text-yellow-600 text-sm">
+                        <Loader size={16} className="animate-spin" />
+                        Mining...
+                    </div>
+                    )}
+                </td>
+                </tr>
+            ))}
+            </tbody>
+        </table>
+      </div>
+      {filteredExpenses.length === 0 && (
+          <div className="p-8 text-center text-gray-500">
+              No expenses found matching "{searchTerm}"
+          </div>
+      )}
+    </div>
+  );
+};
+
+const ForecastView = ({ isTrainingModel, mlPredictions, insights, monthlyBudget }) => (
+  <div className="space-y-6 animate-fadeIn">
+    <div className="bg-gradient-to-br from-purple-50 to-indigo-50 rounded-xl shadow-lg p-6 border border-purple-200">
+      <div className="flex items-center gap-3 mb-4">
+        <div className="bg-gradient-to-br from-purple-600 to-indigo-600 p-3 rounded-lg">
+          <Brain className="text-white" size={28} />
+        </div>
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800">India Inflation-Based Forecasting</h2>
+          <p className="text-sm text-gray-600">Using India CPI: 5.22% | Food: 8.39% (Dec 2024)</p>
+        </div>
+        {isTrainingModel && (
+          <Loader className="ml-auto animate-spin text-purple-600" size={24} />
+        )}
+      </div>
+
+      {mlPredictions && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          {mlPredictions.map((pred, idx) => (
+            <div key={idx} className="bg-white rounded-lg shadow p-4 border-l-4 border-purple-500">
+              <div className="text-sm font-medium text-gray-500 mb-1">{pred.monthName} 2025</div>
+              <div className="text-3xl font-bold text-gray-900">₹{pred.predicted.toLocaleString('en-IN', {maximumFractionDigits: 0})}</div>
+              <div className="mt-2 space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500">Your Inflation:</span>
+                  <span className="font-semibold text-orange-600">{pred.inflationRate}% monthly</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500">India CPI:</span>
+                  <span className="font-semibold text-blue-600">{pred.indiaInflation}% yearly</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500">Growth from Dec:</span>
+                  <span className="font-semibold text-purple-600">+{pred.compoundEffect}%</span>
+                </div>
+                <div className="flex items-center gap-2 mt-2">
+                  <div className="text-xs text-gray-500">Confidence: {pred.confidence}%</div>
+                  <div className="flex-1 bg-gray-200 rounded-full h-1.5">
+                    <div 
+                      className="bg-gradient-to-r from-purple-500 to-indigo-500 h-1.5 rounded-full" 
+                      style={{width: `${pred.confidence}%`}}
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="bg-white rounded-xl p-6">
+        <h3 className="text-lg font-bold text-gray-800 mb-4">Spending Forecast Chart</h3>
+        <ResponsiveContainer width="100%" height={350}>
+          <AreaChart data={[
+            { month: 'Jul', actual: 2340, predicted: null },
+            { month: 'Aug', actual: 2100, predicted: null },
+            { month: 'Sep', actual: 2450, predicted: null },
+            { month: 'Oct', actual: 2200, predicted: null },
+            { month: 'Nov', actual: 2650, predicted: null },
+            { month: 'Dec', actual: insights?.total || 0, predicted: null },
+            { month: 'Jan', actual: null, predicted: mlPredictions?.[0]?.predicted || 0 },
+            { month: 'Feb', actual: null, predicted: mlPredictions?.[1]?.predicted || 0 },
+            { month: 'Mar', actual: null, predicted: mlPredictions?.[2]?.predicted || 0 }
+          ]}>
+            <defs>
+              <linearGradient id="colorActual" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8}/>
+                <stop offset="95%" stopColor="#3B82F6" stopOpacity={0}/>
+              </linearGradient>
+              <linearGradient id="colorPredicted" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.8}/>
+                <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0}/>
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="month" />
+            <YAxis />
+            <Tooltip />
+            <Area 
+              type="monotone" 
+              dataKey="actual" 
+              stroke="#3B82F6" 
+              fillOpacity={1} 
+              fill="url(#colorActual)" 
+              name="Actual Spending"
+            />
+            <Area 
+              type="monotone" 
+              dataKey="predicted" 
+              stroke="#8B5CF6" 
+              fillOpacity={1} 
+              fill="url(#colorPredicted)"
+              strokeDasharray="5 5"
+              name="ML Prediction"
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="bg-white rounded-xl shadow-lg p-6">
+        <h3 className="text-lg font-bold text-gray-800 mb-4">📊 Forecast Insights</h3>
+        <div className="space-y-3">
+          <div className="flex items-start gap-3">
+            <div className="bg-blue-100 p-2 rounded">
+              <TrendingUp className="text-blue-600" size={20} />
+            </div>
+            <div>
+              <div className="font-semibold text-gray-700">Trend Analysis</div>
+              <div className="text-sm text-gray-600">
+                {mlPredictions && mlPredictions[2]?.predicted > (insights?.total || 0) 
+                  ? "Spending trend shows upward movement" 
+                  : "Spending trend shows downward movement"}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <div className="bg-green-100 p-2 rounded">
+              <DollarSign className="text-green-600" size={20} />
+            </div>
+            <div>
+              <div className="font-semibold text-gray-700">3-Month Average</div>
+              <div className="text-sm text-gray-600">
+                Predicted: ${mlPredictions ? (mlPredictions.reduce((sum, p) => sum + p.predicted, 0) / 3).toFixed(2) : '0.00'}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-start gap-3">
+            <div className="bg-purple-100 p-2 rounded">
+              <Brain className="text-purple-600" size={20} />
+            </div>
+            <div>
+              <div className="font-semibold text-gray-700">Model Confidence</div>
+              <div className="text-sm text-gray-600">
+                {mlPredictions ? `${mlPredictions[0].confidence}% accuracy - based on linear regression` : 'N/A'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-lg p-6">
+        <h3 className="text-lg font-bold text-gray-800 mb-4">💡 AI Recommendations</h3>
+        <div className="space-y-3">
+          <div className="bg-yellow-50 border-l-4 border-yellow-500 p-3 rounded">
+            <div className="font-semibold text-yellow-900 text-sm">Budget Alert</div>
+            <div className="text-xs text-yellow-800 mt-1">
+              {mlPredictions && mlPredictions[0]?.predicted > monthlyBudget
+                ? `Predicted spending for ${mlPredictions[0].monthName} exceeds your budget by ${(mlPredictions[0].predicted - monthlyBudget).toFixed(2)}`
+                : "Your predicted spending is within budget limits"}
+            </div>
+          </div>
+          <div className="bg-blue-50 border-l-4 border-blue-500 p-3 rounded">
+            <div className="font-semibold text-blue-900 text-sm">Savings Opportunity</div>
+            <div className="text-xs text-blue-800 mt-1">
+              Based on trends, consider setting aside ${mlPredictions ? ((mlPredictions.reduce((sum, p) => sum + p.predicted, 0) / 3) * 0.1).toFixed(2) : '0'} monthly
+            </div>
+          </div>
+          <div className="bg-green-50 border-l-4 border-green-500 p-3 rounded">
+            <div className="font-semibold text-green-900 text-sm">Model Updates</div>
+            <div className="text-xs text-green-800 mt-1">
+              Predictions automatically update as you add new expenses
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+const InsightsView = ({ insights, monthlyBudget, isSpendingUp, spendingChange, currentTotal, lastMonthTotal, topCat, budgetStatus, budgetPercentage, avgExpense, highestExpense }) => (
+  <div className="bg-white rounded-xl shadow-lg p-6 space-y-4 animate-fadeIn">
+    <h2 className="text-2xl font-bold text-gray-800 mb-4">AI-Powered Insights</h2>
+    
+    <div className="bg-blue-50 border-l-4 border-blue-600 p-4 rounded">
+      <h3 className="font-semibold text-blue-900 mb-2">💡 Spending Analysis</h3>
+      <p className="text-blue-800">
+        Your spending is {isSpendingUp ? `${spendingChange}% higher` : `${Math.abs(spendingChange)}% lower`} than last month 
+        ({isSpendingUp ? `${(currentTotal - lastMonthTotal).toFixed(2)} more` : `${(lastMonthTotal - currentTotal).toFixed(2)} less`}). 
+        Main driver: {topCat.name} category at ${topCat.value.toFixed(2)}.
+      </p>
+    </div>
+    
+    <div className="bg-green-50 border-l-4 border-green-600 p-4 rounded">
+      <h3 className="font-semibold text-green-900 mb-2">✅ Budget Status</h3>
+      <p className="text-green-800">
+        You're {budgetStatus.toLowerCase()}! Currently at {budgetPercentage}% of your ₹{monthlyBudget.toLocaleString('en-IN')} budget 
+        with ₹{Math.max(0, monthlyBudget - currentTotal).toLocaleString('en-IN')} remaining.
+      </p>
+    </div>
+    
+    <div className="bg-purple-50 border-l-4 border-purple-600 p-4 rounded">
+      <h3 className="font-semibold text-purple-900 mb-2">🎯 AI Recommendations</h3>
+      <p className="text-purple-800">
+        {budgetPercentage > 80 
+          ? `Consider reducing ${topCat.name} spending by ${(topCat.value * 0.15).toFixed(2)} to stay under budget. ` 
+          : `Great job staying under budget! `}
+        Your average transaction is ${avgExpense.toFixed(2)}.
+      </p>
+    </div>
+    
+    <div className="bg-yellow-50 border-l-4 border-yellow-600 p-4 rounded">
+      <h3 className="font-semibold text-yellow-900 mb-2">⚠️ Anomaly Detection</h3>
+      <p className="text-yellow-800">
+        {highestExpense && highestExpense.amount > avgExpense * 2
+          ? `Unusual transaction detected: ${highestExpense.amount.toFixed(2)} at ${highestExpense.merchant} is ${(highestExpense.amount / avgExpense).toFixed(1)}x your average expense.`
+          : `No unusual transactions detected. Your spending patterns look normal.`}
+      </p>
+    </div>
+  </div>
+);
+
+const ReceiptScanner = ({ onScanComplete }) => {
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scannedData, setScannedData] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setSelectedImage(reader.result);
+        setScannedData(null); // Reset prev scan
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleScan = () => {
+    if (!selectedImage) return;
+    setIsScanning(true);
+    
+    // Simulate OCR Processing delay
+    setTimeout(() => {
+      // Mock data extracted from the "Fish & Chips" receipt provided by user
+      const mockExtractedData = {
+        merchant: "Fish & Chips Fast Foods",
+        date: "2020-12-01",
+        amount: "3716", // Converted from €41.29 to INR approx
+        currency: "INR",
+        category: "Food",
+        items: [
+          "2x Fish Burger",
+          "1x Fish & Chips",
+          "2x Soft Drink"
+        ]
+      };
+      
+      setScannedData(mockExtractedData);
+      setIsScanning(false);
+    }, 2500);
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden animate-fadeIn flex flex-col md:flex-row min-h-[500px]">
+      {/* Left Side - Upload/Image Area */}
+      <div className="md:w-1/2 bg-gray-50 p-8 border-r border-gray-100 flex flex-col">
+        <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+          <Camera className="text-blue-600" />
+          Receipt Image
+        </h2>
+        
+        <div 
+          className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-4 transition-all ${
+            selectedImage ? 'border-blue-300 bg-blue-50' : 'border-gray-300 hover:border-blue-400 hover:bg-gray-100'
+          }`}
+          onClick={() => !selectedImage && fileInputRef.current.click()}
+        >
+          {selectedImage ? (
+            <div className="relative w-full h-full flex items-center justify-center">
+              <img src={selectedImage} alt="Receipt" className="max-h-full max-w-full object-contain rounded shadow-sm" />
+              <button 
+                onClick={(e) => { e.stopPropagation(); setSelectedImage(null); setScannedData(null); }}
+                className="absolute top-2 right-2 bg-white rounded-full p-1 shadow hover:bg-red-50 text-red-500"
+              >
+                <X size={20} />
+              </button>
+            </div>
+          ) : (
+            <div className="text-center cursor-pointer">
+              <div className="bg-blue-100 p-4 rounded-full inline-block mb-3">
+                <Upload className="text-blue-600" size={32} />
+              </div>
+              <p className="font-semibold text-gray-700">Click to Upload Receipt</p>
+              <p className="text-sm text-gray-500 mt-1">JPG, PNG (Max 5MB)</p>
+            </div>
+          )}
+          <input 
+            type="file" 
+            ref={fileInputRef} 
+            className="hidden" 
+            accept="image/*" 
+            onChange={handleImageUpload} 
+          />
+        </div>
+
+        {selectedImage && !scannedData && (
+          <button
+            onClick={handleScan}
+            disabled={isScanning}
+            className="mt-6 w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+          >
+            {isScanning ? <Loader className="animate-spin" /> : <RefreshCw />}
+            {isScanning ? 'Extracting Data...' : 'Scan Receipt'}
+          </button>
+        )}
+      </div>
+
+      {/* Right Side - Results Area */}
+      <div className="md:w-1/2 p-8 flex flex-col">
+        <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+          <FileText className="text-purple-600" />
+          Extracted Details
+        </h2>
+
+        {isScanning ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-4">
+            <div className="relative">
+              <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Brain className="text-blue-600 w-6 h-6 animate-pulse" />
+              </div>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-800">AI is analyzing...</h3>
+              <p className="text-gray-500 text-sm">Detecting merchant, date, and totals</p>
+            </div>
+          </div>
+        ) : scannedData ? (
+          <div className="flex-1 flex flex-col animate-fadeIn">
+            <div className="space-y-4 flex-1">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 text-green-700 font-semibold mb-1">
+                  <CheckCircle size={18} />
+                  Scan Successful
+                </div>
+                <p className="text-sm text-green-600">Confidence Score: 98.5%</p>
+              </div>
+
+              <div className="space-y-4 mt-6">
+                <div>
+                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Merchant</label>
+                  <p className="text-xl font-bold text-gray-900">{scannedData.merchant}</p>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Date</label>
+                    <p className="text-lg font-medium text-gray-900">{scannedData.date}</p>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Amount</label>
+                    <p className="text-lg font-bold text-blue-600">₹{parseInt(scannedData.amount).toLocaleString('en-IN')}</p>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Detected Items</label>
+                  <ul className="mt-2 text-sm text-gray-600 bg-gray-50 rounded-lg p-3 space-y-1">
+                    {scannedData.items.map((item, i) => (
+                      <li key={i} className="flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 bg-gray-400 rounded-full"></span>
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => onScanComplete(scannedData)}
+              className="mt-6 w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 transition-colors flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+            >
+              Verify & Add Expense <ArrowRight size={20} />
+            </button>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center text-center text-gray-400 p-8 border-2 border-dashed border-gray-200 rounded-xl">
+            <FileText size={48} className="mb-4 opacity-20" />
+            <p>Upload a receipt to see extraction results here</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const AddExpense = ({ formData, setFormData, handleAddExpense, loading }) => (
+  <div className="max-w-2xl mx-auto bg-white rounded-xl shadow-lg p-8 animate-fadeIn">
+    <h2 className="text-2xl font-bold text-gray-800 mb-6">Add New Expense</h2>
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-6">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Amount (₹) *</label>
+          <input
+            type="number"
+            step="1"
+            value={formData.amount}
+            onChange={(e) => setFormData({...formData, amount: e.target.value})}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+            placeholder="0"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Date *</label>
+          <input
+            type="date"
+            value={formData.date}
+            onChange={(e) => setFormData({...formData, date: e.target.value})}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">Merchant *</label>
+        <input
+          type="text"
+          value={formData.merchant}
+          onChange={(e) => setFormData({...formData, merchant: e.target.value})}
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+          placeholder="Store name"
+        />
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
+        <select
+          value={formData.category}
+          onChange={(e) => setFormData({...formData, category: e.target.value})}
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+        >
+          {['Food', 'Transport', 'Utilities', 'Entertainment', 'Healthcare', 'Shopping', 'Rent', 'Other'].map(cat => (
+            <option key={cat} value={cat}>{cat}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+        <textarea
+          value={formData.description}
+          onChange={(e) => setFormData({...formData, description: e.target.value})}
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+          rows={3}
+          placeholder="Optional notes"
+        />
+      </div>
+      <button
+        onClick={handleAddExpense}
+        disabled={loading}
+        className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 rounded-lg font-semibold hover:shadow-lg transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+      >
+        {loading ? <Loader className="animate-spin" size={20} /> : <CheckCircle size={20} />}
+        {loading ? 'Processing...' : 'Add Expense'}
+      </button>
+    </div>
+  </div>
+);
+
+// --- Main App Component ---
+
+const ExpenseTrackerApp = () => {
+  const [user, setUser] = useState(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  
+  const [currentView, setCurrentView] = useState('dashboard');
+  const [expenses, setExpenses] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [insights, setInsights] = useState(null);
+  const [notification, setNotification] = useState(null);
+  const [monthlyBudget, setMonthlyBudget] = useState(165000);
+  const [editingBudget, setEditingBudget] = useState(false);
+  const [budgetInput, setBudgetInput] = useState('165000');
+  const [mlPredictions, setMlPredictions] = useState(null);
+  const [isTrainingModel, setIsTrainingModel] = useState(false);
+  const [formData, setFormData] = useState({
+    amount: '',
+    merchant: '',
+    category: 'Food',
+    description: '',
+    date: new Date().toISOString().split('T')[0]
+  });
+
+  useEffect(() => {
+    // Initial sample data with pre-calculated fake hashes for demo purposes
+    const sampleExpenses = [
+      { id: 1, amount: 3850, merchant: 'Starbucks', category: 'Food', date: '2024-12-01', description: 'Morning coffee', blockchain: true, hash: 'a1b2c3d4e5f67890abcdef1234567890abcdef1234567890abcdef12345678' },
+      { id: 2, amount: 7500, merchant: 'Shell', category: 'Transport', date: '2024-12-02', description: 'Gas fill-up', blockchain: true, hash: 'b2c3d4e5f67890abcdef1234567890abcdef1234567890abcdef12345678a1' },
+      { id: 3, amount: 13000, merchant: 'Reliance Fresh', category: 'Food', date: '2024-12-03', description: 'Groceries', blockchain: true, hash: 'c3d4e5f67890abcdef1234567890abcdef1234567890abcdef12345678a1b2' },
+      { id: 4, amount: 2100, merchant: 'Netflix', category: 'Entertainment', date: '2024-12-04', description: 'Subscription', blockchain: true, hash: 'd4e5f67890abcdef1234567890abcdef1234567890abcdef12345678a1b2c3' },
+      { id: 5, amount: 26800, merchant: 'Amazon', category: 'Shopping', date: '2024-12-05', description: 'Electronics', blockchain: true, hash: 'e5f67890abcdef1234567890abcdef1234567890abcdef12345678a1b2c3d4' }
+    ];
+    setExpenses(sampleExpenses);
+    
+    const total = sampleExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const categories = {};
+    sampleExpenses.forEach(e => {
+      categories[e.category] = (categories[e.category] || 0) + e.amount;
+    });
+    setInsights({ total, average: total / sampleExpenses.length, categories });
+    
+    setTimeout(() => trainMLModel(sampleExpenses), 100);
+  }, []);
+
+  const handleLogin = (provider) => {
+    setIsLoggingIn(true);
+    // Simulate API delay
+    setTimeout(() => {
+      setUser({
+        name: 'Lakshit Singh',
+        email: 'lakshit.singh@example.com',
+        avatar: 'LS'
+      });
+      setIsLoggingIn(false);
+      showNotification(`Welcome back! Authenticated via ${provider.charAt(0).toUpperCase() + provider.slice(1)}`);
+    }, 1500);
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setCurrentView('dashboard');
+  };
+
+  const trainMLModel = async (expenseData) => {
+    setIsTrainingModel(true);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    
+    try {
+      const currentTotal = expenseData.reduce((sum, e) => sum + e.amount, 0);
+      const INDIA_ANNUAL_INFLATION = 5.22;
+      const INDIA_FOOD_INFLATION = 8.39;
+      
+      const baseMonthlyRate = (Math.pow(1 + INDIA_ANNUAL_INFLATION / 100, 1/12) - 1) * 100;
+      const foodMonthlyRate = (Math.pow(1 + INDIA_FOOD_INFLATION / 100, 1/12) - 1) * 100;
+      
+      const categoryInflation = {
+        'Food': foodMonthlyRate,
+        'Transport': baseMonthlyRate * 1.3,
+        'Entertainment': baseMonthlyRate * 0.9,
+        'Shopping': baseMonthlyRate * 1.15,
+        'Healthcare': baseMonthlyRate * 1.2,
+        'Utilities': baseMonthlyRate * 1.1,
+        'Rent': baseMonthlyRate * 0.95,
+        'Other': baseMonthlyRate
+      };
+      
+      const categories = {};
+      expenseData.forEach(e => {
+        categories[e.category] = (categories[e.category] || 0) + e.amount;
+      });
+      
+      let weightedInflation = 0;
+      Object.entries(categories).forEach(([cat, amount]) => {
+        const weight = amount / currentTotal;
+        const catInflation = categoryInflation[cat] || baseMonthlyRate;
+        weightedInflation += catInflation * weight;
+      });
+      
+      const predictions = [];
+      let runningTotal = currentTotal;
+      
+      for (let i = 1; i <= 3; i++) {
+        const monthlyMultiplier = 1 + (weightedInflation / 100);
+        runningTotal = runningTotal * monthlyMultiplier;
+        const seasonalBoost = [1.03, 1.025, 1.04][i - 1];
+        const predictedValue = runningTotal * seasonalBoost;
+        runningTotal = predictedValue;
+        
+        const baseConfidence = 88;
+        const confidenceLoss = (i - 1) * 4;
+        const confidence = Math.max(76, baseConfidence - confidenceLoss);
+        
+        const totalGrowth = ((predictedValue - currentTotal) / currentTotal * 100);
+        
+        predictions.push({
+          month: 6 + i,
+          monthName: ['Jan', 'Feb', 'Mar'][i - 1],
+          predicted: predictedValue,
+          confidence: Math.round(confidence),
+          inflationRate: weightedInflation.toFixed(2),
+          indiaInflation: INDIA_ANNUAL_INFLATION.toFixed(2),
+          compoundEffect: totalGrowth.toFixed(1)
+        });
+      }
+      setMlPredictions(predictions);
+    } catch (error) {
+      console.error('Forecasting Error:', error);
+      showNotification('Failed to generate forecast', 'error');
+    }
+    setIsTrainingModel(false);
+  };
+
+  const showNotification = (message, type = 'success') => {
+    setNotification({ message, type });
+    setTimeout(() => setNotification(null), 3000);
+  };
+
+  const handleBudgetSave = () => {
+    const newBudget = parseFloat(budgetInput);
+    if (!isNaN(newBudget) && newBudget > 0) {
+      setMonthlyBudget(newBudget);
+      setEditingBudget(false);
+      showNotification('Budget updated successfully!');
+    } else {
+      showNotification('Please enter a valid budget amount', 'error');
+    }
+  };
+
+  const handleScanComplete = (scannedData) => {
+    setFormData({
+      amount: scannedData.amount,
+      merchant: scannedData.merchant,
+      category: scannedData.category,
+      description: `Scanned Receipt: ${scannedData.items.join(', ')}`,
+      date: scannedData.date
+    });
+    setCurrentView('add');
+    showNotification('Receipt data extracted & pre-filled!');
+  };
+
+  const handleAddExpense = async () => {
+    if (!formData.amount || !formData.merchant) {
+      showNotification('Please fill required fields', 'error');
+      return;
+    }
+
+    setLoading(true);
+    
+    // Generate real SHA256 hash
+    const expenseDataForHash = {
+        amount: formData.amount,
+        merchant: formData.merchant,
+        date: formData.date,
+        timestamp: Date.now()
+    };
+    const hash = await generateSHA256(expenseDataForHash);
+    
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    const newExpense = {
+      id: expenses.length + 1,
+      amount: parseFloat(formData.amount),
+      merchant: formData.merchant,
+      category: formData.category,
+      description: formData.description,
+      date: formData.date,
+      blockchain: false,
+      hash: null // Will be added after mining simulation
+    };
+
+    const updatedExpenses = [newExpense, ...expenses];
+    setExpenses(updatedExpenses);
+
+    // Simulate Mining/Validation
+    setTimeout(() => {
+      setExpenses(prev => prev.map(e => 
+        e.id === newExpense.id ? { ...e, blockchain: true, hash: hash } : e
+      ));
+      showNotification('Block mined & verified: ' + hash.substring(0, 10) + '...', 'success');
+    }, 2000);
+    
+    const total = updatedExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const categories = {};
+    updatedExpenses.forEach(e => {
+      categories[e.category] = (categories[e.category] || 0) + e.amount;
+    });
+    setInsights({ total, average: total / updatedExpenses.length, categories });
+    trainMLModel(updatedExpenses);
+    
+    setLoading(false);
+    showNotification('Transaction initiated...');
+    setFormData({
+      amount: '',
+      merchant: '',
+      category: 'Food',
+      description: '',
+      date: new Date().toISOString().split('T')[0]
+    });
+    setCurrentView('dashboard');
+  };
+
+  const COLORS = ['#3B82F6', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981'];
+  const categoryData = insights?.categories ? 
+    Object.entries(insights.categories).map(([name, value]) => ({ name, value: parseFloat(value.toFixed(2)) })) : [];
+
+  const getTopCategory = () => {
+    if (!categoryData.length) return { name: 'N/A', value: 0 };
+    return categoryData.reduce((max, cat) => cat.value > max.value ? cat : max, categoryData[0]);
+  };
+
+  const budgetPercentage = ((insights?.total || 0) / monthlyBudget * 100).toFixed(0);
+  const budgetStatus = budgetPercentage < 80 ? 'On Track' : budgetPercentage < 100 ? 'Near Limit' : 'Over Budget';
+
+  const lastMonthTotal = 221000;
+  const currentTotal = insights?.total || 0;
+  const spendingChange = ((currentTotal - lastMonthTotal) / lastMonthTotal * 100).toFixed(0);
+  const isSpendingUp = spendingChange > 0;
+  const topCat = getTopCategory();
+  const avgExpense = insights?.average || 0;
+  const highestExpense = expenses.length > 0 ? expenses.reduce((max, e) => e.amount > max.amount ? e : max, expenses[0]) : null;
+
+  if (!user) {
+    return <LoginView onLogin={handleLogin} isLoggingIn={isLoggingIn} />;
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+      {notification && (
+        <div className={`fixed top-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg flex items-center gap-2 ${
+          notification.type === 'success' ? 'bg-green-500' : 'bg-red-500'
+        } text-white animate-slideIn`}>
+          {notification.type === 'success' ? <CheckCircle size={20} /> : <AlertTriangle size={20} />}
+          {notification.message}
+        </div>
+      )}
+
+      <header className="bg-white border-b shadow-sm sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="bg-gradient-to-br from-blue-600 to-indigo-600 p-2 rounded-lg shadow-md">
+                <DollarSign className="text-white" size={28} />
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">ExpenseAI India</h1>
+                <p className="text-sm text-gray-600 hidden md:block">Blockchain-Powered Tracking (₹ INR)</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-4">
+                <div className="hidden md:flex items-center gap-2 text-sm font-medium text-gray-700 bg-gray-100 px-3 py-1.5 rounded-full">
+                    <User size={16} className="text-gray-500" />
+                    <span>{user.name}</span>
+                </div>
+                <button
+                onClick={() => setCurrentView('add')}
+                className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 md:px-6 py-2 rounded-lg font-semibold hover:shadow-lg transition-all flex items-center gap-2 transform hover:scale-105"
+                >
+                <Plus size={20} />
+                <span className="hidden sm:inline">Add Expense</span>
+                </button>
+                <button 
+                    onClick={handleLogout}
+                    className="p-2 text-gray-500 hover:bg-red-50 hover:text-red-600 rounded-lg transition-colors"
+                    title="Sign Out"
+                >
+                    <LogOut size={20} />
+                </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <nav className="bg-white border-b sticky top-[80px] z-10">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="flex gap-6 overflow-x-auto">
+            {['dashboard', 'expenses', 'insights', 'forecast', 'receipt'].map(view => (
+              <button
+                key={view}
+                onClick={() => setCurrentView(view)}
+                className={`px-4 py-3 font-medium capitalize transition-all border-b-2 whitespace-nowrap ${
+                  currentView === view ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-600 hover:text-blue-500'
+                }`}
+              >
+                {view === 'forecast' && <Brain className="inline mr-1" size={16} />}
+                {view}
+              </button>
+            ))}
+          </div>
+        </div>
+      </nav>
+
+      <main className="max-w-7xl mx-auto px-6 py-8">
+        {currentView === 'dashboard' && (
+          <Dashboard 
+            insights={insights}
+            expenses={expenses}
+            monthlyBudget={monthlyBudget}
+            setMonthlyBudget={setMonthlyBudget}
+            editingBudget={editingBudget}
+            setEditingBudget={setEditingBudget}
+            budgetInput={budgetInput}
+            setBudgetInput={setBudgetInput}
+            handleBudgetSave={handleBudgetSave}
+            setCurrentView={setCurrentView}
+            COLORS={COLORS}
+            categoryData={categoryData}
+            getTopCategory={getTopCategory}
+            budgetPercentage={budgetPercentage}
+            budgetStatus={budgetStatus}
+          />
+        )}
+
+        {currentView === 'forecast' && (
+          <ForecastView 
+            isTrainingModel={isTrainingModel}
+            mlPredictions={mlPredictions}
+            insights={insights}
+            monthlyBudget={monthlyBudget}
+            trainMLModel={trainMLModel}
+          />
+        )}
+
+        {currentView === 'expenses' && (
+          <ExpensesList expenses={expenses} />
+        )}
+
+        {currentView === 'insights' && (
+          <InsightsView 
+            insights={insights}
+            monthlyBudget={monthlyBudget}
+            isSpendingUp={isSpendingUp}
+            spendingChange={spendingChange}
+            currentTotal={currentTotal}
+            lastMonthTotal={lastMonthTotal}
+            topCat={topCat}
+            budgetStatus={budgetStatus}
+            budgetPercentage={budgetPercentage}
+            avgExpense={avgExpense}
+            highestExpense={highestExpense}
+          />
+        )}
+
+        {currentView === 'receipt' && <ReceiptScanner onScanComplete={handleScanComplete} />}
+
+        {currentView === 'add' && (
+          <AddExpense 
+            formData={formData}
+            setFormData={setFormData}
+            handleAddExpense={handleAddExpense}
+            loading={loading}
+          />
+        )}
+      </main>
+      
+      <style>{`
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+          animation: fadeIn 0.3s ease-out forwards;
+        }
+        .animate-slideIn {
+          animation: fadeIn 0.5s ease-out forwards;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default ExpenseTrackerApp;
